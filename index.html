@@ -2369,6 +2369,13 @@
                 <button class="input-action-btn" data-action="sample">예시 채우기</button>
                 <button class="input-action-btn" data-action="clear">지우기</button>
               </div>
+              <div class="config-section">
+                <div class="config-label">뽑힌 학생 처리</div>
+                <div class="config-modes">
+                  <button class="config-mode-btn active" data-spin-mode="remove">🚫 제외</button>
+                  <button class="config-mode-btn" data-spin-mode="keep">💚 유지</button>
+                </div>
+              </div>
             </div>
             <div class="spinner-wheel-area">
               <div class="spinner-wheel-wrap">
@@ -3635,9 +3642,21 @@
       names: [],
       rotation: 0,
       spinning: false,
+      pickMode: 'remove',
     };
-    
+
     const textarea = win.querySelector('[data-students]');
+
+    // 뽑힌 학생 처리 모드 (제외 / 유지) — 시작할 때 한 번만 선택
+    win.querySelectorAll('[data-spin-mode]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (win._spinState.spinning) return;
+        win._spinState.pickMode = btn.dataset.spinMode;
+        win.querySelectorAll('[data-spin-mode]').forEach(b =>
+          b.classList.toggle('active', b === btn)
+        );
+      });
+    });
     
     // 모둠 만들기와 명단 공유
     try {
@@ -3769,10 +3788,10 @@
     if (names.length < 2 || state.spinning) return;
     
     state.spinning = true;
-    
+
     const wheel = win.querySelector('[data-wheel]');
     wheel.classList.remove('idle');
-    
+
     // 결과 박스 초기화
     const resultEl = win.querySelector('[data-result]');
     const nameEl = win.querySelector('[data-result-name]');
@@ -3815,9 +3834,20 @@
       // 트리거 reflow → celebrate 애니메이션 재시작
       void resultEl.offsetWidth;
       resultEl.classList.add('celebrate');
-      
+
       playWinDing();
-      
+
+      // 제외 모드면 뽑힌 학생을 명단에서 자동으로 뺌
+      if (state.pickMode === 'remove') {
+        const ta = win.querySelector('[data-students]');
+        ta.value = ta.value
+          .split('\n')
+          .filter(line => line.trim() !== winner)
+          .join('\n');
+        try { localStorage.setItem(STUDENTS_STORAGE_KEY, ta.value); } catch {}
+        nameEl.textContent = winner + ' (제외됨)';
+      }
+
       // 명단이 바뀌었으면 휠 다시 그림 (그리지 않으면 다음 스핀이 어긋남)
       if (parseStudents(win.querySelector('[data-students]').value).length !== names.length) {
         win._spinState.names = parseStudents(win.querySelector('[data-students]').value);
@@ -3828,6 +3858,7 @@
         void wheel.offsetWidth;
         wheel.style.transition = '';
         drawWheel(win);
+        updateSpinnerInputCount(win);
       }
     }, 4700);
   }
